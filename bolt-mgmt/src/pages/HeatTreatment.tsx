@@ -1,26 +1,5 @@
 import { useState } from 'react';
-
-const statCards = [
-  { icon: '🔥', color: 'blue' as const, value: '3,860件', label: '今日处理' },
-  { icon: '✅', color: 'green' as const, value: '97.3%', label: '硬度合格率' },
-  { icon: '🏭', color: 'orange' as const, value: 'H-15', label: '当前炉次' },
-  { icon: '⚠️', color: 'red' as const, value: '8件', label: '返工件数' },
-];
-
-const heatTreatmentData = [
-  { batchNo: 'HT-20260616-001', spec: 'M12', quenchTemp: 870, quenchTime: 45, quenchMedium: '油', temperTemp: 420, temperTime: 90, cooling: '空冷', hrcBefore: 22, hrcAfter: 36, coreHrc: 33, surfaceHrc: 37, status: '已完成' },
-  { batchNo: 'HT-20260616-002', spec: 'M16', quenchTemp: 880, quenchTime: 50, quenchMedium: '油', temperTemp: 450, temperTime: 100, cooling: '空冷', hrcBefore: 21, hrcAfter: 34, coreHrc: 31, surfaceHrc: 35, status: '已完成' },
-  { batchNo: 'HT-20260616-003', spec: 'M20', quenchTemp: 900, quenchTime: 55, quenchMedium: '油', temperTemp: 480, temperTime: 110, cooling: '风冷', hrcBefore: 23, hrcAfter: 33, coreHrc: 30, surfaceHrc: 34, status: '处理中' },
-  { batchNo: 'HT-20260616-004', spec: 'M10', quenchTemp: 860, quenchTime: 40, quenchMedium: '聚合物', temperTemp: 410, temperTime: 80, cooling: '空冷', hrcBefore: 20, hrcAfter: 38, coreHrc: 35, surfaceHrc: 39, status: '已完成' },
-  { batchNo: 'HT-20260616-005', spec: 'M24', quenchTemp: 890, quenchTime: 60, quenchMedium: '油', temperTemp: 520, temperTime: 120, cooling: '空冷', hrcBefore: 24, hrcAfter: 32, coreHrc: 28, surfaceHrc: 33, status: '待检' },
-];
-
-const metallographicData = [
-  { batchNo: 'HT-20260616-001', spec: 'M12', structure: '回火索氏体', decarburization: 0.05, coreHrc: 33, surfaceHrc: 37, inspector: '王建国', inspectTime: '2026-06-16 10:30', result: '合格' },
-  { batchNo: 'HT-20260616-002', spec: 'M16', structure: '回火索氏体+少量铁素体', decarburization: 0.08, coreHrc: 31, surfaceHrc: 35, inspector: '李明', inspectTime: '2026-06-16 11:15', result: '合格' },
-  { batchNo: 'HT-20260616-004', spec: 'M10', structure: '回火索氏体', decarburization: 0.03, coreHrc: 35, surfaceHrc: 39, inspector: '王建国', inspectTime: '2026-06-16 14:00', result: '合格' },
-  { batchNo: 'HT-20260616-005', spec: 'M24', structure: '回火索氏体+贝氏体', decarburization: 0.07, coreHrc: 28, surfaceHrc: 33, inspector: '张伟', inspectTime: '2026-06-16 15:45', result: '不合格' },
-];
+import { useData } from '../store/DataContext';
 
 const statusBadge = (status: string) => {
   if (status === '已完成') return 'badge-success';
@@ -31,11 +10,85 @@ const statusBadge = (status: string) => {
 
 const resultBadge = (result: string) => result === '合格' ? 'badge-success' : 'badge-danger';
 
+const specOptions = ['M8', 'M10', 'M12', 'M14', 'M16', 'M20', 'M24'];
+const quenchMediumOptions = ['油', '水', '聚合物'];
+const coolingOptions = ['空冷', '风冷', '水冷'];
+
+const heatLabelMap: Record<string, string> = {
+  batchNo: '批次号', spec: '规格', quenchTemp: '淬火温度(°C)', quenchTime: '淬火时间(min)',
+  quenchMedium: '淬火介质', temperTemp: '回火温度(°C)', temperTime: '回火时间(min)',
+  cooling: '冷却方式', hrcBefore: '硬度(处理前HRC)', hrcAfter: '硬度(处理后HRC)',
+  coreHrc: '芯部硬度(HRC)', surfaceHrc: '表面硬度(HRC)', operator: '操作员', status: '状态',
+};
+
+const metalLabelMap: Record<string, string> = {
+  batchNo: '批次号', spec: '规格', structure: '金相组织', decarburization: '脱碳层深度(mm)',
+  coreHrc: '芯部硬度(HRC)', surfaceHrc: '表面硬度(HRC)', inspector: '检测员',
+  inspectTime: '检测时间', result: '判定',
+};
+
 const tabs = ['调质热处理', '金相检测'];
 
+const initHeatForm = {
+  batchNo: '', spec: 'M12', quenchTemp: '', quenchTime: '', quenchMedium: '油',
+  temperTemp: '', temperTime: '', cooling: '空冷', hrcBefore: '', hrcAfter: '',
+  coreHrc: '', surfaceHrc: '', operator: '',
+};
+
+const initMetalForm = {
+  batchNo: '', spec: 'M12', structure: '', decarburization: '', coreHrc: '', surfaceHrc: '', inspector: '',
+};
+
 const HeatTreatment: React.FC = () => {
+  const { getData, addRecord, deleteRecord } = useData();
   const [activeTab, setActiveTab] = useState(0);
-  const [showModal, setShowModal] = useState(false);
+  const [showHeatModal, setShowHeatModal] = useState(false);
+  const [showMetalModal, setShowMetalModal] = useState(false);
+  const [detailModal, setDetailModal] = useState(false);
+  const [detailRecord, setDetailRecord] = useState<any | null>(null);
+  const [heatForm, setHeatForm] = useState(initHeatForm);
+  const [metalForm, setMetalForm] = useState(initMetalForm);
+
+  const heatData = getData('heatTreatment');
+  const metalData = getData('metallographic');
+
+  const todayCount = heatData.length;
+  const qualifiedCount = heatData.filter((r: any) => r.status === '已完成').length;
+  const hardnessRate = heatData.length > 0 ? ((qualifiedCount / heatData.length) * 100).toFixed(1) + '%' : '0%';
+  const currentFurnace = 'H-' + heatData.length;
+  const reworkCount = heatData.filter((r: any) =>
+    String(r.status).includes('返工')
+  ).length + metalData.filter((r: any) => r.result === '不合格').length;
+
+  const statCards = [
+    { icon: '🔥', color: 'blue' as const, value: `${todayCount}件`, label: '今日处理' },
+    { icon: '✅', color: 'green' as const, value: hardnessRate, label: '硬度合格率' },
+    { icon: '🏭', color: 'orange' as const, value: currentFurnace, label: '当前炉次' },
+    { icon: '⚠️', color: 'red' as const, value: `${reworkCount}件`, label: '返工件数' },
+  ];
+
+  const handleHeatSave = () => {
+    addRecord('heatTreatment', { ...heatForm, status: '已完成' });
+    setHeatForm(initHeatForm);
+    setShowHeatModal(false);
+  };
+
+  const handleMetalSave = () => {
+    addRecord('metallographic', {
+      ...metalForm,
+      inspectTime: new Date().toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '-'),
+      result: '合格',
+    });
+    setMetalForm(initMetalForm);
+    setShowMetalModal(false);
+  };
+
+  const openDetail = (record: any) => {
+    setDetailRecord(record);
+    setDetailModal(true);
+  };
+
+  const detailLabels = activeTab === 0 ? heatLabelMap : metalLabelMap;
 
   return (
     <>
@@ -73,7 +126,7 @@ const HeatTreatment: React.FC = () => {
           <div className="card-title">调质热处理记录</div>
           <div className="toolbar">
             <div className="toolbar-left">
-              <button className="btn btn-primary" onClick={() => setShowModal(true)}>新增记录</button>
+              <button className="btn btn-primary" onClick={() => setShowHeatModal(true)}>新增记录</button>
             </div>
           </div>
           <table className="data-table">
@@ -96,24 +149,24 @@ const HeatTreatment: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {heatTreatmentData.map((row) => (
-                <tr key={row.batchNo}>
-                  <td>{row.batchNo}</td>
-                  <td>{row.spec}</td>
-                  <td>{row.quenchTemp}</td>
-                  <td>{row.quenchTime}</td>
-                  <td>{row.quenchMedium}</td>
-                  <td>{row.temperTemp}</td>
-                  <td>{row.temperTime}</td>
-                  <td>{row.cooling}</td>
-                  <td>{row.hrcBefore}</td>
-                  <td>{row.hrcAfter}</td>
-                  <td>{row.coreHrc}</td>
-                  <td>{row.surfaceHrc}</td>
-                  <td><span className={`badge ${statusBadge(row.status)}`}>{row.status}</span></td>
+              {heatData.map((row: any) => (
+                <tr key={String(row.batchNo)}>
+                  <td>{String(row.batchNo)}</td>
+                  <td>{String(row.spec)}</td>
+                  <td>{String(row.quenchTemp)}</td>
+                  <td>{String(row.quenchTime)}</td>
+                  <td>{String(row.quenchMedium)}</td>
+                  <td>{String(row.temperTemp)}</td>
+                  <td>{String(row.temperTime)}</td>
+                  <td>{String(row.cooling)}</td>
+                  <td>{String(row.hrcBefore)}</td>
+                  <td>{String(row.hrcAfter)}</td>
+                  <td>{String(row.coreHrc)}</td>
+                  <td>{String(row.surfaceHrc)}</td>
+                  <td><span className={`badge ${statusBadge(String(row.status))}`}>{String(row.status)}</span></td>
                   <td>
-                    <button className="btn btn-sm btn-outline">详情</button>
-                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }}>删除</button>
+                    <button className="btn btn-sm btn-outline" onClick={() => openDetail(row)}>详情</button>
+                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }} onClick={() => deleteRecord('heatTreatment', String(row.batchNo))}>删除</button>
                   </td>
                 </tr>
               ))}
@@ -127,7 +180,7 @@ const HeatTreatment: React.FC = () => {
           <div className="card-title">金相检测记录</div>
           <div className="toolbar">
             <div className="toolbar-left">
-              <button className="btn btn-primary">新增检测</button>
+              <button className="btn btn-primary" onClick={() => setShowMetalModal(true)}>新增检测</button>
             </div>
           </div>
           <table className="data-table">
@@ -146,20 +199,20 @@ const HeatTreatment: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {metallographicData.map((row) => (
-                <tr key={row.batchNo}>
-                  <td>{row.batchNo}</td>
-                  <td>{row.spec}</td>
-                  <td>{row.structure}</td>
-                  <td>{row.decarburization}</td>
-                  <td>{row.coreHrc}</td>
-                  <td>{row.surfaceHrc}</td>
-                  <td>{row.inspector}</td>
-                  <td>{row.inspectTime}</td>
-                  <td><span className={`badge ${resultBadge(row.result)}`}>{row.result}</span></td>
+              {metalData.map((row: any) => (
+                <tr key={String(row.batchNo)}>
+                  <td>{String(row.batchNo)}</td>
+                  <td>{String(row.spec)}</td>
+                  <td>{String(row.structure)}</td>
+                  <td>{String(row.decarburization)}</td>
+                  <td>{String(row.coreHrc)}</td>
+                  <td>{String(row.surfaceHrc)}</td>
+                  <td>{String(row.inspector)}</td>
+                  <td>{String(row.inspectTime)}</td>
+                  <td><span className={`badge ${resultBadge(String(row.result))}`}>{String(row.result)}</span></td>
                   <td>
-                    <button className="btn btn-sm btn-outline">详情</button>
-                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }}>删除</button>
+                    <button className="btn btn-sm btn-outline" onClick={() => openDetail(row)}>详情</button>
+                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }} onClick={() => deleteRecord('metallographic', String(row.batchNo))}>删除</button>
                   </td>
                 </tr>
               ))}
@@ -168,67 +221,136 @@ const HeatTreatment: React.FC = () => {
         </div>
       )}
 
-      {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+      {showHeatModal && (
+        <div className="modal-overlay" onClick={() => setShowHeatModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">新增调质热处理记录</div>
             <div className="form-grid">
               <div className="form-group">
                 <label>批次号</label>
-                <input type="text" placeholder="请输入批次号" />
+                <input type="text" placeholder="请输入批次号" value={heatForm.batchNo} onChange={(e) => setHeatForm({ ...heatForm, batchNo: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>规格</label>
-                <select>
-                  <option value="M8">M8</option>
-                  <option value="M10">M10</option>
-                  <option value="M12">M12</option>
-                  <option value="M14">M14</option>
-                  <option value="M16">M16</option>
-                  <option value="M20">M20</option>
-                  <option value="M24">M24</option>
+                <select value={heatForm.spec} onChange={(e) => setHeatForm({ ...heatForm, spec: e.target.value })}>
+                  {specOptions.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label>淬火温度</label>
-                <input type="number" placeholder="请输入淬火温度" />
+                <input type="number" placeholder="请输入淬火温度" value={heatForm.quenchTemp} onChange={(e) => setHeatForm({ ...heatForm, quenchTemp: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>淬火时间</label>
-                <input type="number" placeholder="请输入淬火时间" />
+                <input type="number" placeholder="请输入淬火时间" value={heatForm.quenchTime} onChange={(e) => setHeatForm({ ...heatForm, quenchTime: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>淬火介质</label>
-                <select>
-                  <option value="油">油</option>
-                  <option value="水">水</option>
-                  <option value="聚合物">聚合物</option>
+                <select value={heatForm.quenchMedium} onChange={(e) => setHeatForm({ ...heatForm, quenchMedium: e.target.value })}>
+                  {quenchMediumOptions.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label>回火温度</label>
-                <input type="number" placeholder="请输入回火温度" />
+                <input type="number" placeholder="请输入回火温度" value={heatForm.temperTemp} onChange={(e) => setHeatForm({ ...heatForm, temperTemp: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>回火时间</label>
-                <input type="number" placeholder="请输入回火时间" />
+                <input type="number" placeholder="请输入回火时间" value={heatForm.temperTime} onChange={(e) => setHeatForm({ ...heatForm, temperTime: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>冷却方式</label>
-                <select>
-                  <option value="空冷">空冷</option>
-                  <option value="风冷">风冷</option>
-                  <option value="水冷">水冷</option>
+                <select value={heatForm.cooling} onChange={(e) => setHeatForm({ ...heatForm, cooling: e.target.value })}>
+                  {coolingOptions.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div className="form-group">
+                <label>硬度(处理前HRC)</label>
+                <input type="number" placeholder="请输入处理前硬度" value={heatForm.hrcBefore} onChange={(e) => setHeatForm({ ...heatForm, hrcBefore: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>硬度(处理后HRC)</label>
+                <input type="number" placeholder="请输入处理后硬度" value={heatForm.hrcAfter} onChange={(e) => setHeatForm({ ...heatForm, hrcAfter: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>芯部硬度(HRC)</label>
+                <input type="number" placeholder="请输入芯部硬度" value={heatForm.coreHrc} onChange={(e) => setHeatForm({ ...heatForm, coreHrc: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>表面硬度(HRC)</label>
+                <input type="number" placeholder="请输入表面硬度" value={heatForm.surfaceHrc} onChange={(e) => setHeatForm({ ...heatForm, surfaceHrc: e.target.value })} />
+              </div>
+              <div className="form-group">
                 <label>操作员</label>
-                <input type="text" placeholder="请输入操作员" />
+                <input type="text" placeholder="请输入操作员" value={heatForm.operator} onChange={(e) => setHeatForm({ ...heatForm, operator: e.target.value })} />
               </div>
             </div>
             <div className="modal-actions">
-              <button className="btn btn-outline" onClick={() => setShowModal(false)}>取消</button>
-              <button className="btn btn-primary" onClick={() => setShowModal(false)}>保存</button>
+              <button className="btn btn-outline" onClick={() => setShowHeatModal(false)}>取消</button>
+              <button className="btn btn-primary" onClick={handleHeatSave}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showMetalModal && (
+        <div className="modal-overlay" onClick={() => setShowMetalModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">新增金相检测记录</div>
+            <div className="form-grid">
+              <div className="form-group">
+                <label>批次号</label>
+                <input type="text" placeholder="请输入批次号" value={metalForm.batchNo} onChange={(e) => setMetalForm({ ...metalForm, batchNo: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>规格</label>
+                <select value={metalForm.spec} onChange={(e) => setMetalForm({ ...metalForm, spec: e.target.value })}>
+                  {specOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>金相组织</label>
+                <input type="text" placeholder="请输入金相组织" value={metalForm.structure} onChange={(e) => setMetalForm({ ...metalForm, structure: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>脱碳层深度(mm)</label>
+                <input type="number" placeholder="请输入脱碳层深度" value={metalForm.decarburization} onChange={(e) => setMetalForm({ ...metalForm, decarburization: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>芯部硬度(HRC)</label>
+                <input type="number" placeholder="请输入芯部硬度" value={metalForm.coreHrc} onChange={(e) => setMetalForm({ ...metalForm, coreHrc: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>表面硬度(HRC)</label>
+                <input type="number" placeholder="请输入表面硬度" value={metalForm.surfaceHrc} onChange={(e) => setMetalForm({ ...metalForm, surfaceHrc: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>检测员</label>
+                <input type="text" placeholder="请输入检测员" value={metalForm.inspector} onChange={(e) => setMetalForm({ ...metalForm, inspector: e.target.value })} />
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setShowMetalModal(false)}>取消</button>
+              <button className="btn btn-primary" onClick={handleMetalSave}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detailModal && detailRecord && (
+        <div className="modal-overlay" onClick={() => setDetailModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">记录详情</div>
+            <div className="form-grid">
+              {Object.entries(detailRecord).map(([key, value]) => (
+                <div className="form-group" key={key}>
+                  <label>{detailLabels[key] || key}</label>
+                  <input type="text" value={String(value)} readOnly />
+                </div>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setDetailModal(false)}>关闭</button>
             </div>
           </div>
         </div>

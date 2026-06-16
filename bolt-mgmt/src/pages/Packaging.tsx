@@ -1,27 +1,5 @@
 import { useState } from 'react';
-
-const statCards = [
-  { icon: '📦', color: 'blue' as const, value: '8,640件', label: '今日包装' },
-  { icon: '✅', color: 'green' as const, value: '99.8%', label: '装袋合格率' },
-  { icon: '🔢', color: 'orange' as const, value: '1,245', label: '当前计数' },
-  { icon: '⚠️', color: 'red' as const, value: '1件', label: '封口异常' },
-];
-
-const countingData = [
-  { batchNo: 'JS-20260616-001', spec: 'M10', method: '光电计数', expected: 500, actual: 500, diff: 0, device: '光电计数器A1', operator: '王建国', time: '2026-06-16 08:30', status: '已完成' },
-  { batchNo: 'JS-20260616-002', spec: 'M12', method: '称重计数', expected: 1000, actual: 1001, diff: 1, device: '称重台B2', operator: '李明', time: '2026-06-16 09:15', status: '已完成' },
-  { batchNo: 'JS-20260616-003', spec: 'M16', method: '视觉计数', expected: 2000, actual: 1999, diff: -1, device: '视觉检测C3', operator: '张伟', time: '2026-06-16 10:00', status: '已完成' },
-  { batchNo: 'JS-20260616-004', spec: 'M20', method: '光电计数', expected: 500, actual: 500, diff: 0, device: '光电计数器A2', operator: '赵磊', time: '2026-06-16 11:20', status: '计数中' },
-  { batchNo: 'JS-20260616-005', spec: 'M8', method: '称重计数', expected: 1000, actual: 1000, diff: 0, device: '称重台B1', operator: '刘洋', time: '2026-06-16 13:45', status: '已完成' },
-];
-
-const baggingData = [
-  { batchNo: 'ZD-20260616-001', spec: 'M10', bagSpec: '中袋500件', qtyPerBag: 500, bagCount: 10, netWeight: 12.50, grossWeight: 12.80, label: 'M10×1.5 等级8.8', sealCheck: '合格', operator: '王建国', time: '2026-06-16 08:30', status: '已完成' },
-  { batchNo: 'ZD-20260616-002', spec: 'M12', bagSpec: '大袋1000件', qtyPerBag: 1000, bagCount: 5, netWeight: 24.80, grossWeight: 25.20, label: 'M12×1.75 等级8.8', sealCheck: '合格', operator: '李明', time: '2026-06-16 09:15', status: '已完成' },
-  { batchNo: 'ZD-20260616-003', spec: 'M8', bagSpec: '小袋100件', qtyPerBag: 100, bagCount: 20, netWeight: 2.40, grossWeight: 2.55, label: 'M8×1.25 等级8.8', sealCheck: '不合格', operator: '张伟', time: '2026-06-16 10:00', status: '异常' },
-  { batchNo: 'ZD-20260616-004', spec: 'M16', bagSpec: '中袋500件', qtyPerBag: 500, bagCount: 8, netWeight: 30.60, grossWeight: 31.10, label: 'M16×2.0 等级10.9', sealCheck: '合格', operator: '赵磊', time: '2026-06-16 11:20', status: '已完成' },
-  { batchNo: 'ZD-20260616-005', spec: 'M20', bagSpec: '大袋1000件', qtyPerBag: 1000, bagCount: 3, netWeight: 48.00, grossWeight: 48.60, label: 'M20×2.5 等级10.9', sealCheck: '合格', operator: '刘洋', time: '2026-06-16 13:45', status: '包装中' },
-];
+import { useData } from '../store/DataContext';
 
 const statusBadge = (status: string) => {
   if (status === '已完成') return 'badge-success';
@@ -35,11 +13,110 @@ const diffBadge = (diff: number) => {
   return 'badge-warning';
 };
 
+const specOptions = ['M8', 'M10', 'M12', 'M14', 'M16', 'M20', 'M24'];
+const methodOptions = ['光电计数', '称重计数', '视觉计数'];
+const bagSpecOptions = ['小袋100件', '中袋500件', '大袋1000件'];
+const sealOptions = ['合格', '不合格'];
+
+const countingLabels: Record<string, string> = {
+  batchNo: '批次号',
+  spec: '规格',
+  method: '计数方式',
+  expected: '应计数',
+  actual: '实计数',
+  diff: '差异',
+  device: '计数设备',
+  operator: '操作员',
+  time: '计数时间',
+  status: '状态',
+};
+
+const baggingLabels: Record<string, string> = {
+  batchNo: '批次号',
+  spec: '规格',
+  bagSpec: '袋规格',
+  qtyPerBag: '每袋数量',
+  bagCount: '袋数/箱',
+  netWeight: '净重(kg)',
+  grossWeight: '毛重(kg)',
+  label: '标签信息',
+  sealCheck: '封口检查',
+  operator: '操作员',
+  time: '包装时间',
+  status: '状态',
+};
+
 const tabs = ['自动计数', '螺栓装袋'];
 
+const emptyCountingForm = {
+  batchNo: '', spec: 'M10', method: '光电计数', expected: '', actual: '', device: '', operator: '',
+};
+
+const emptyBaggingForm = {
+  batchNo: '', spec: 'M10', bagSpec: '中袋500件', qtyPerBag: '', bagCount: '', netWeight: '', grossWeight: '', label: '', sealCheck: '合格', operator: '',
+};
+
+const nowStr = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
+
 const Packaging: React.FC = () => {
+  const { getData, addRecord, deleteRecord } = useData();
+
   const [activeTab, setActiveTab] = useState(0);
-  const [showModal, setShowModal] = useState(false);
+  const [showCountingModal, setShowCountingModal] = useState(false);
+  const [showBaggingModal, setShowBaggingModal] = useState(false);
+  const [detailModal, setDetailModal] = useState(false);
+  const [detailRecord, setDetailRecord] = useState<any | null>(null);
+  const [detailLabels, setDetailLabels] = useState<Record<string, string>>({});
+
+  const [countingForm, setCountingForm] = useState(emptyCountingForm);
+  const [baggingForm, setBaggingForm] = useState(emptyBaggingForm);
+
+  const countingData = getData('packagingCounting');
+  const baggingData = getData('packagingBagging');
+
+  const todayPack = baggingData.length;
+  const sealQualified = baggingData.filter((r: any) => r.sealCheck === '合格').length;
+  const sealPassRate = baggingData.length > 0 ? ((sealQualified / baggingData.length) * 100).toFixed(1) + '%' : '0%';
+  const currentCount = countingData.reduce((sum: number, r: any) => sum + Number(r.actual || 0), 0);
+  const sealFailCount = baggingData.filter((r: any) => r.sealCheck === '不合格').length;
+
+  const statCards = [
+    { icon: '📦', color: 'blue' as const, value: `${todayPack}件`, label: '今日包装' },
+    { icon: '✅', color: 'green' as const, value: sealPassRate, label: '装袋合格率' },
+    { icon: '🔢', color: 'orange' as const, value: currentCount.toLocaleString(), label: '当前计数' },
+    { icon: '⚠️', color: 'red' as const, value: `${sealFailCount}件`, label: '封口异常' },
+  ];
+
+  const openDetail = (record: any, labels: Record<string, string>) => {
+    setDetailRecord(record);
+    setDetailLabels(labels);
+    setDetailModal(true);
+  };
+
+  const handleSaveCounting = () => {
+    if (!countingForm.batchNo) return;
+    const actual = Number(countingForm.actual) || 0;
+    const expected = Number(countingForm.expected) || 0;
+    addRecord('packagingCounting', { ...countingForm, actual, expected, diff: actual - expected, time: nowStr(), status: '已完成' });
+    setCountingForm(emptyCountingForm);
+    setShowCountingModal(false);
+  };
+
+  const handleSaveBagging = () => {
+    if (!baggingForm.batchNo) return;
+    addRecord('packagingBagging', { ...baggingForm, time: nowStr(), status: '已完成' });
+    setBaggingForm(emptyBaggingForm);
+    setShowBaggingModal(false);
+  };
+
+  const renderSelect = (value: string, options: string[], onChange: (v: string) => void) => (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+    </select>
+  );
 
   return (
     <>
@@ -74,10 +151,9 @@ const Packaging: React.FC = () => {
 
       {activeTab === 0 && (
         <div className="card">
-          <div className="card-title">自动计数记录</div>
           <div className="toolbar">
             <div className="toolbar-left">
-              <button className="btn btn-primary" onClick={() => setShowModal(true)}>新增记录</button>
+              <button className="btn btn-primary" onClick={() => setShowCountingModal(true)}>新增记录</button>
             </div>
           </div>
           <table className="data-table">
@@ -97,24 +173,27 @@ const Packaging: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {countingData.map((row) => (
-                <tr key={row.batchNo}>
-                  <td>{row.batchNo}</td>
-                  <td>{row.spec}</td>
-                  <td>{row.method}</td>
-                  <td>{row.expected}</td>
-                  <td>{row.actual}</td>
-                  <td><span className={`badge ${diffBadge(row.diff)}`}>{row.diff === 0 ? '0' : (row.diff > 0 ? `+${row.diff}` : `${row.diff}`)}</span></td>
-                  <td>{row.device}</td>
-                  <td>{row.operator}</td>
-                  <td>{row.time}</td>
-                  <td><span className={`badge ${statusBadge(row.status)}`}>{row.status}</span></td>
-                  <td>
-                    <button className="btn btn-sm btn-outline">详情</button>
-                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }}>删除</button>
-                  </td>
-                </tr>
-              ))}
+              {countingData.map((row: any) => {
+                const diff = Number(row.diff ?? 0);
+                return (
+                  <tr key={String(row.batchNo)}>
+                    <td>{row.batchNo}</td>
+                    <td>{row.spec}</td>
+                    <td>{row.method}</td>
+                    <td>{row.expected}</td>
+                    <td>{row.actual}</td>
+                    <td><span className={`badge ${diffBadge(diff)}`}>{diff === 0 ? '0' : (diff > 0 ? `+${diff}` : `${diff}`)}</span></td>
+                    <td>{row.device}</td>
+                    <td>{row.operator}</td>
+                    <td>{row.time}</td>
+                    <td><span className={`badge ${statusBadge(String(row.status))}`}>{row.status}</span></td>
+                    <td>
+                      <button className="btn btn-sm btn-outline" onClick={() => openDetail(row, countingLabels)}>详情</button>
+                      <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }} onClick={() => deleteRecord('packagingCounting', String(row.batchNo))}>删除</button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -122,10 +201,9 @@ const Packaging: React.FC = () => {
 
       {activeTab === 1 && (
         <div className="card">
-          <div className="card-title">螺栓装袋记录</div>
           <div className="toolbar">
             <div className="toolbar-left">
-              <button className="btn btn-primary">新增记录</button>
+              <button className="btn btn-primary" onClick={() => setShowBaggingModal(true)}>新增记录</button>
             </div>
           </div>
           <table className="data-table">
@@ -147,8 +225,8 @@ const Packaging: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {baggingData.map((row) => (
-                <tr key={row.batchNo}>
+              {baggingData.map((row: any) => (
+                <tr key={String(row.batchNo)}>
                   <td>{row.batchNo}</td>
                   <td>{row.spec}</td>
                   <td>{row.bagSpec}</td>
@@ -160,10 +238,10 @@ const Packaging: React.FC = () => {
                   <td><span className={`badge ${row.sealCheck === '合格' ? 'badge-success' : 'badge-danger'}`}>{row.sealCheck}</span></td>
                   <td>{row.operator}</td>
                   <td>{row.time}</td>
-                  <td><span className={`badge ${statusBadge(row.status)}`}>{row.status}</span></td>
+                  <td><span className={`badge ${statusBadge(String(row.status))}`}>{row.status}</span></td>
                   <td>
-                    <button className="btn btn-sm btn-outline">详情</button>
-                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }}>删除</button>
+                    <button className="btn btn-sm btn-outline" onClick={() => openDetail(row, baggingLabels)}>详情</button>
+                    <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }} onClick={() => deleteRecord('packagingBagging', String(row.batchNo))}>删除</button>
                   </td>
                 </tr>
               ))}
@@ -172,51 +250,116 @@ const Packaging: React.FC = () => {
         </div>
       )}
 
-      {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+      {showCountingModal && (
+        <div className="modal-overlay" onClick={() => setShowCountingModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">新增自动计数记录</div>
             <div className="form-grid">
               <div className="form-group">
                 <label>批次号</label>
-                <input type="text" placeholder="请输入批次号" />
+                <input type="text" value={countingForm.batchNo} onChange={(e) => setCountingForm({ ...countingForm, batchNo: e.target.value })} placeholder="请输入批次号" />
               </div>
               <div className="form-group">
                 <label>规格</label>
-                <select>
-                  <option value="M8">M8</option>
-                  <option value="M10">M10</option>
-                  <option value="M12">M12</option>
-                  <option value="M14">M14</option>
-                  <option value="M16">M16</option>
-                  <option value="M20">M20</option>
-                  <option value="M24">M24</option>
-                </select>
+                {renderSelect(countingForm.spec, specOptions, (v) => setCountingForm({ ...countingForm, spec: v }))}
               </div>
               <div className="form-group">
                 <label>计数方式</label>
-                <select>
-                  <option value="光电计数">光电计数</option>
-                  <option value="称重计数">称重计数</option>
-                  <option value="视觉计数">视觉计数</option>
-                </select>
+                {renderSelect(countingForm.method, methodOptions, (v) => setCountingForm({ ...countingForm, method: v }))}
               </div>
               <div className="form-group">
                 <label>应计数</label>
-                <input type="number" placeholder="请输入应计数" />
+                <input type="number" value={countingForm.expected} onChange={(e) => setCountingForm({ ...countingForm, expected: e.target.value })} placeholder="请输入应计数" />
+              </div>
+              <div className="form-group">
+                <label>实计数</label>
+                <input type="number" value={countingForm.actual} onChange={(e) => setCountingForm({ ...countingForm, actual: e.target.value })} placeholder="请输入实计数" />
               </div>
               <div className="form-group">
                 <label>计数设备</label>
-                <input type="text" placeholder="请输入计数设备" />
+                <input type="text" value={countingForm.device} onChange={(e) => setCountingForm({ ...countingForm, device: e.target.value })} placeholder="请输入计数设备" />
               </div>
               <div className="form-group">
                 <label>操作员</label>
-                <input type="text" placeholder="请输入操作员" />
+                <input type="text" value={countingForm.operator} onChange={(e) => setCountingForm({ ...countingForm, operator: e.target.value })} placeholder="请输入操作员" />
               </div>
             </div>
             <div className="modal-actions">
-              <button className="btn btn-outline" onClick={() => setShowModal(false)}>取消</button>
-              <button className="btn btn-primary" onClick={() => setShowModal(false)}>保存</button>
+              <button className="btn btn-outline" onClick={() => setShowCountingModal(false)}>取消</button>
+              <button className="btn btn-primary" onClick={handleSaveCounting}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBaggingModal && (
+        <div className="modal-overlay" onClick={() => setShowBaggingModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">新增螺栓装袋记录</div>
+            <div className="form-grid">
+              <div className="form-group">
+                <label>批次号</label>
+                <input type="text" value={baggingForm.batchNo} onChange={(e) => setBaggingForm({ ...baggingForm, batchNo: e.target.value })} placeholder="请输入批次号" />
+              </div>
+              <div className="form-group">
+                <label>规格</label>
+                {renderSelect(baggingForm.spec, specOptions, (v) => setBaggingForm({ ...baggingForm, spec: v }))}
+              </div>
+              <div className="form-group">
+                <label>袋规格</label>
+                {renderSelect(baggingForm.bagSpec, bagSpecOptions, (v) => setBaggingForm({ ...baggingForm, bagSpec: v }))}
+              </div>
+              <div className="form-group">
+                <label>每袋数量</label>
+                <input type="number" value={baggingForm.qtyPerBag} onChange={(e) => setBaggingForm({ ...baggingForm, qtyPerBag: e.target.value })} placeholder="请输入每袋数量" />
+              </div>
+              <div className="form-group">
+                <label>袋数/箱</label>
+                <input type="number" value={baggingForm.bagCount} onChange={(e) => setBaggingForm({ ...baggingForm, bagCount: e.target.value })} placeholder="请输入袋数" />
+              </div>
+              <div className="form-group">
+                <label>净重(kg)</label>
+                <input type="number" value={baggingForm.netWeight} onChange={(e) => setBaggingForm({ ...baggingForm, netWeight: e.target.value })} placeholder="请输入净重" />
+              </div>
+              <div className="form-group">
+                <label>毛重(kg)</label>
+                <input type="number" value={baggingForm.grossWeight} onChange={(e) => setBaggingForm({ ...baggingForm, grossWeight: e.target.value })} placeholder="请输入毛重" />
+              </div>
+              <div className="form-group">
+                <label>标签信息</label>
+                <input type="text" value={baggingForm.label} onChange={(e) => setBaggingForm({ ...baggingForm, label: e.target.value })} placeholder="请输入标签信息" />
+              </div>
+              <div className="form-group">
+                <label>封口检查</label>
+                {renderSelect(baggingForm.sealCheck, sealOptions, (v) => setBaggingForm({ ...baggingForm, sealCheck: v }))}
+              </div>
+              <div className="form-group">
+                <label>操作员</label>
+                <input type="text" value={baggingForm.operator} onChange={(e) => setBaggingForm({ ...baggingForm, operator: e.target.value })} placeholder="请输入操作员" />
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setShowBaggingModal(false)}>取消</button>
+              <button className="btn btn-primary" onClick={handleSaveBagging}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detailModal && detailRecord && (
+        <div className="modal-overlay" onClick={() => setDetailModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">记录详情</div>
+            <div className="form-grid">
+              {Object.entries(detailLabels).map(([key, label]) => (
+                <div className="form-group" key={key}>
+                  <label>{label}</label>
+                  <input type="text" value={String(detailRecord[key] ?? '')} readOnly />
+                </div>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setDetailModal(false)}>关闭</button>
             </div>
           </div>
         </div>

@@ -1,20 +1,5 @@
 import { useState } from 'react';
-
-const statCards = [
-  { icon: '🔧', color: 'blue' as const, value: '5,680件', label: '今日产量' },
-  { icon: '✅', color: 'green' as const, value: '99.1%', label: '成型合格率' },
-  { icon: '⚙️', color: 'orange' as const, value: '12#', label: '当前模具' },
-  { icon: '⚠️', color: 'red' as const, value: '3件', label: '裂纹检出' },
-];
-
-const headingData = [
-  { batchNo: 'CH-20260616-001', spec: 'M10', blankDia: 9.85, blankLen: 48.2, headDia: 17.85, headHt: 6.8, headType: '六角头', moldNo: 'M-101', force: 320, crack: '合格', deviation: 0.05, status: '已完成' },
-  { batchNo: 'CH-20260616-002', spec: 'M12', blankDia: 11.82, blankLen: 58.5, headDia: 21.50, headHt: 8.1, headType: '六角头', moldNo: 'M-102', force: 450, crack: '合格', deviation: 0.08, status: '已完成' },
-  { batchNo: 'CH-20260616-003', spec: 'M16', blankDia: 15.80, blankLen: 72.0, headDia: 28.50, headHt: 10.5, headType: '六角头', moldNo: 'M-103', force: 680, crack: '不合格', deviation: 0.22, status: '异常' },
-  { batchNo: 'CH-20260616-004', spec: 'M20', blankDia: 19.78, blankLen: 88.6, headDia: 35.20, headHt: 13.0, headType: '六角头', moldNo: 'M-104', force: 920, crack: '合格', deviation: 0.06, status: '生产中' },
-  { batchNo: 'CH-20260616-005', spec: 'M8', blankDia: 7.88, blankLen: 38.0, headDia: 14.20, headHt: 5.4, headType: '半圆头', moldNo: 'M-105', force: 210, crack: '合格', deviation: 0.03, status: '已完成' },
-  { batchNo: 'CH-20260616-006', spec: 'M14', blankDia: 13.82, blankLen: 65.3, headDia: 24.80, headHt: 9.2, headType: '沉头', moldNo: 'M-106', force: 550, crack: '不合格', deviation: 0.18, status: '待检' },
-];
+import { useData } from '../store/DataContext';
 
 const crackBadge = (crack: string) => crack === '合格' ? 'badge-success' : 'badge-danger';
 
@@ -25,8 +10,82 @@ const statusBadge = (status: string) => {
   return 'badge-gray';
 };
 
+const detailLabelMap: Record<string, string> = {
+  batchNo: '批次号',
+  spec: '规格',
+  blankDia: '坯料直径(mm)',
+  blankLen: '坯料长度(mm)',
+  headDia: '头部直径(mm)',
+  headHt: '头部高度(mm)',
+  headType: '头型',
+  moldNo: '模具编号',
+  stationCount: '工位数量',
+  force: '成型力(kN)',
+  crack: '裂纹检测',
+  deviation: '尺寸偏差(mm)',
+  operator: '操作员',
+  status: '状态',
+};
+
+const initForm = {
+  batchNo: '',
+  spec: 'M8',
+  blankDia: '',
+  blankLen: '',
+  headDia: '',
+  headHt: '',
+  headType: '六角头',
+  moldNo: '',
+  stationCount: '',
+  operator: '',
+};
+
 const ColdHeading: React.FC = () => {
+  const { getData, addRecord, deleteRecord } = useData();
+  const data = getData('coldHeading');
+
   const [showModal, setShowModal] = useState(false);
+  const [formData, setFormData] = useState(initForm);
+  const [detailRecord, setDetailRecord] = useState<any | null>(null);
+
+  const total = data.length;
+  const qualified = data.filter(r => r.crack === '合格').length;
+  const todayOutput = total;
+  const qualRate = total > 0 ? ((qualified / total) * 100).toFixed(1) : '0.0';
+  const currentMold = data.length > 0 ? (data[0].moldNo as string) : '-';
+  const crackCount = data.filter(r => r.crack === '不合格').length;
+
+  const statCards = [
+    { icon: '🔧', color: 'blue' as const, value: `${todayOutput}件`, label: '今日产量' },
+    { icon: '✅', color: 'green' as const, value: `${qualRate}%`, label: '成型合格率' },
+    { icon: '⚙️', color: 'orange' as const, value: currentMold, label: '当前模具' },
+    { icon: '⚠️', color: 'red' as const, value: `${crackCount}件`, label: '裂纹检出' },
+  ];
+
+  const openAddModal = () => {
+    setFormData(initForm);
+    setShowModal(true);
+  };
+
+  const handleSave = () => {
+    addRecord('coldHeading', {
+      ...formData,
+      blankDia: Number(formData.blankDia),
+      blankLen: Number(formData.blankLen),
+      headDia: Number(formData.headDia),
+      headHt: Number(formData.headHt),
+      stationCount: Number(formData.stationCount),
+      force: 0,
+      crack: '合格',
+      deviation: 0,
+      status: '已完成',
+    });
+    setShowModal(false);
+  };
+
+  const setField = (key: string, value: string) => {
+    setFormData(prev => ({ ...prev, [key]: value }));
+  };
 
   return (
     <>
@@ -51,7 +110,7 @@ const ColdHeading: React.FC = () => {
         <div className="card-title">冷镦头部成型记录</div>
         <div className="toolbar">
           <div className="toolbar-left">
-            <button className="btn btn-primary" onClick={() => setShowModal(true)}>新增记录</button>
+            <button className="btn btn-primary" onClick={openAddModal}>新增记录</button>
             <button className="btn btn-outline">模具查询</button>
           </div>
         </div>
@@ -74,8 +133,8 @@ const ColdHeading: React.FC = () => {
             </tr>
           </thead>
           <tbody>
-            {headingData.map((row) => (
-              <tr key={row.batchNo}>
+            {data.map((row) => (
+              <tr key={row.batchNo as string}>
                 <td>{row.batchNo}</td>
                 <td>{row.spec}</td>
                 <td>{row.blankDia}</td>
@@ -85,12 +144,12 @@ const ColdHeading: React.FC = () => {
                 <td>{row.headType}</td>
                 <td>{row.moldNo}</td>
                 <td>{row.force}</td>
-                <td><span className={`badge ${crackBadge(row.crack)}`}>{row.crack}</span></td>
+                <td><span className={`badge ${crackBadge(row.crack as string)}`}>{row.crack}</span></td>
                 <td>{row.deviation}</td>
-                <td><span className={`badge ${statusBadge(row.status)}`}>{row.status}</span></td>
+                <td><span className={`badge ${statusBadge(row.status as string)}`}>{row.status}</span></td>
                 <td>
-                  <button className="btn btn-sm btn-outline">详情</button>
-                  <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }}>删除</button>
+                  <button className="btn btn-sm btn-outline" onClick={() => setDetailRecord(row)}>详情</button>
+                  <button className="btn btn-sm btn-danger" style={{ marginLeft: 6 }} onClick={() => deleteRecord('coldHeading', row.batchNo as string)}>删除</button>
                 </td>
               </tr>
             ))}
@@ -105,11 +164,11 @@ const ColdHeading: React.FC = () => {
             <div className="form-grid">
               <div className="form-group">
                 <label>批次号</label>
-                <input type="text" placeholder="请输入批次号" />
+                <input type="text" placeholder="请输入批次号" value={formData.batchNo} onChange={e => setField('batchNo', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>规格</label>
-                <select>
+                <select value={formData.spec} onChange={e => setField('spec', e.target.value)}>
                   <option value="M8">M8</option>
                   <option value="M10">M10</option>
                   <option value="M12">M12</option>
@@ -121,23 +180,23 @@ const ColdHeading: React.FC = () => {
               </div>
               <div className="form-group">
                 <label>坯料直径</label>
-                <input type="number" placeholder="请输入坯料直径" />
+                <input type="number" placeholder="请输入坯料直径" value={formData.blankDia} onChange={e => setField('blankDia', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>坯料长度</label>
-                <input type="number" placeholder="请输入坯料长度" />
+                <input type="number" placeholder="请输入坯料长度" value={formData.blankLen} onChange={e => setField('blankLen', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>头部直径</label>
-                <input type="number" placeholder="请输入头部直径" />
+                <input type="number" placeholder="请输入头部直径" value={formData.headDia} onChange={e => setField('headDia', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>头部高度</label>
-                <input type="number" placeholder="请输入头部高度" />
+                <input type="number" placeholder="请输入头部高度" value={formData.headHt} onChange={e => setField('headHt', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>头型</label>
-                <select>
+                <select value={formData.headType} onChange={e => setField('headType', e.target.value)}>
                   <option value="六角头">六角头</option>
                   <option value="半圆头">半圆头</option>
                   <option value="沉头">沉头</option>
@@ -146,20 +205,39 @@ const ColdHeading: React.FC = () => {
               </div>
               <div className="form-group">
                 <label>模具编号</label>
-                <input type="text" placeholder="请输入模具编号" />
+                <input type="text" placeholder="请输入模具编号" value={formData.moldNo} onChange={e => setField('moldNo', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>工位数量</label>
-                <input type="number" placeholder="请输入工位数量" />
+                <input type="number" placeholder="请输入工位数量" value={formData.stationCount} onChange={e => setField('stationCount', e.target.value)} />
               </div>
               <div className="form-group">
                 <label>操作员</label>
-                <input type="text" placeholder="请输入操作员" />
+                <input type="text" placeholder="请输入操作员" value={formData.operator} onChange={e => setField('operator', e.target.value)} />
               </div>
             </div>
             <div className="modal-actions">
               <button className="btn btn-outline" onClick={() => setShowModal(false)}>取消</button>
-              <button className="btn btn-primary" onClick={() => setShowModal(false)}>保存</button>
+              <button className="btn btn-primary" onClick={handleSave}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detailRecord && (
+        <div className="modal-overlay" onClick={() => setDetailRecord(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">冷镦成型记录详情</div>
+            <div className="form-grid">
+              {Object.entries(detailLabelMap).map(([key, label]) => (
+                <div className="form-group" key={key}>
+                  <label>{label}</label>
+                  <span style={{ lineHeight: '32px' }}>{String(detailRecord[key] ?? '-')}</span>
+                </div>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setDetailRecord(null)}>关闭</button>
             </div>
           </div>
         </div>

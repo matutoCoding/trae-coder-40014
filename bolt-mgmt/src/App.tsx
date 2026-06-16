@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom';
 import { navItems } from './utils/constants';
+import { DataProvider } from './store/DataContext';
 import Dashboard from './pages/Dashboard';
 import Pickling from './pages/Pickling';
 import ColdHeading from './pages/ColdHeading';
@@ -66,7 +67,9 @@ function AppLayout() {
 function App() {
   return (
     <BrowserRouter>
-      <AppLayout />
+      <DataProvider>
+        <AppLayout />
+      </DataProvider>
     </BrowserRouter>
   );
 }
